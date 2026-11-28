@@ -15,6 +15,7 @@ on:
       - "vite.config.ts"
       - "package.json"
       - "package-lock.json"
+      - "scripts/horizen-prepare-client.mjs"
       - "tsconfig*.json"
       - ".github/workflows/horizen-client-build.yml"
 
@@ -47,6 +48,9 @@ jobs:
 
       - name: Build production client
         run: npm run build-prod
+
+      - name: Prepare static client for the /openfront route
+        run: node scripts/horizen-prepare-client.mjs static
 
       - name: Upload client build
         uses: actions/upload-artifact@v4
