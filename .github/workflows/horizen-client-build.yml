@@ -49,10 +49,11 @@ jobs:
       - name: Build production client
         run: npm run build-prod
 
-      - name: Prepare static client for the /openfront route
+      - name: Prepare static client for the /p/game route
         env:
           OPENFRONT_JWT_AUDIENCE: ${{ vars.OPENFRONT_JWT_AUDIENCE }}
           OPENFRONT_TURNSTILE_SITE_KEY: ${{ vars.OPENFRONT_TURNSTILE_SITE_KEY }}
+          HORIZEN_OPENFRONT_BASE_PATH: /p/game
         run: node scripts/horizen-prepare-client.mjs static
 
       - name: Upload client build
