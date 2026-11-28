@@ -12,32 +12,15 @@ function jsonError(message, status) {
   });
 }
 
-function safeObjectKey(pathname) {
+function safeMapPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
-  const decoded = [];
   try {
-    for (const part of parts) {
-      const value = decodeURIComponent(part);
-      if (!value || value === "." || value === ".." || value.includes("/") || value.includes("\\")) {
-        return null;
-      }
-      decoded.push(value);
-    }
+    const decoded = parts.map((part) => decodeURIComponent(part));
+    if (decoded.some((part) => !part || part === "." || part === ".." || part.includes("/") || part.includes("\\\\"))) return null;
+    return "/" + decoded.join("/");
   } catch {
     return null;
   }
-  return decoded.join("/");
-}
-
-function r2Headers(object) {
-  const headers = new Headers();
-  headers.set("Content-Type", object.httpMetadata?.contentType || "application/octet-stream");
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
-  headers.set("X-Content-Type-Options", "nosniff");
-  if (object.httpEtag) headers.set("ETag", object.httpEtag);
-  if (object.size !== undefined) headers.set("Content-Length", String(object.size));
-  if (object.uploaded) headers.set("Last-Modified", object.uploaded.toUTCString());
-  return headers;
 }
 
 export default {
@@ -47,36 +30,42 @@ export default {
       return new Response("Not found", { status: 404 });
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      return new Response("Method not allowed", {
-        status: 405,
-        headers: { Allow: "GET, HEAD" },
-      });
+      return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
     }
-    if (!env.ASSETS || !env.OPENFRONT_LARGE_ASSETS) {
-      return jsonError("OpenFront static hosting is not configured.", 503);
-    }
+    if (!env.ASSETS) return jsonError("OpenFront static assets are not configured.", 503);
 
     const requestedPath = url.pathname === PREFIX || url.pathname === PREFIX + "/"
       ? "/index.html"
       : url.pathname.slice(PREFIX.length);
 
     if (LARGE_MAP_PATH.test(requestedPath)) {
-      const key = safeObjectKey(requestedPath);
-      if (!key) return new Response("Not found", { status: 404 });
-      const object = request.method === "HEAD"
-        ? await env.OPENFRONT_LARGE_ASSETS.head(key)
-        : await env.OPENFRONT_LARGE_ASSETS.get(key);
-      if (!object) return new Response("Not found", { status: 404 });
-      return new Response(request.method === "HEAD" ? null : object.body, {
-        status: 200,
-        headers: r2Headers(object),
+      if (!env.OPENFRONT_LARGE_MAP_URL) return jsonError("The OpenFront world map release URL is not configured yet.", 503);
+      const mapPath = safeMapPath(requestedPath);
+      if (!mapPath) return new Response("Not found", { status: 404 });
+      const headers = new Headers();
+      const range = request.headers.get("Range");
+      if (range) headers.set("Range", range);
+      const upstream = await fetch(env.OPENFRONT_LARGE_MAP_URL, {
+        method: request.method,
+        headers,
+        redirect: "follow",
+      });
+      if (!upstream.ok && upstream.status !== 206) {
+        return jsonError("The OpenFront world map could not be loaded from its release asset.", 502);
+      }
+      const responseHeaders = new Headers(upstream.headers);
+      responseHeaders.set("Content-Type", "application/octet-stream");
+      responseHeaders.set("Cache-Control", "public, max-age=31536000, immutable");
+      responseHeaders.set("X-Content-Type-Options", "nosniff");
+      return new Response(request.method === "HEAD" ? null : upstream.body, {
+        status: upstream.status,
+        headers: responseHeaders,
       });
     }
 
     const assetUrl = new URL(request.url);
     assetUrl.pathname = requestedPath;
     assetUrl.search = url.search;
-    const assetRequest = new Request(assetUrl.toString(), request);
-    return env.ASSETS.fetch(assetRequest);
+    return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
   },
 };
