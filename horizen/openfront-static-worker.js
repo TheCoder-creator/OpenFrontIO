@@ -1,4 +1,4 @@
-const PREFIX = "/p/openfront";
+const PREFIX = "/p/game";
 const LARGE_MAP_PATH = /^\/_assets\/maps\/world10000\/map\.[a-zA-Z0-9_-]+\.bin$/;
 
 function jsonError(message, status) {
