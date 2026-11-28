@@ -2,16 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 
 const staticDir = path.resolve(process.argv[2] || "static");
-const prefix = (process.env.HORIZEN_OPENFRONT_BASE_PATH || "/openfront").replace(/^\\/*|\\/*$/g, "");
-const basePath = `/${prefix}`;
+const prefix = (process.env.HORIZEN_OPENFRONT_BASE_PATH || "/openfront").replace(/^\/+|\/+$/g, "");
+const basePath = "/" + prefix;
 const read = (name) => fs.readFileSync(path.join(staticDir, name), "utf8");
 const write = (name, value) => fs.writeFileSync(path.join(staticDir, name), value);
 
 const manifest = JSON.parse(read("asset-manifest.json"));
 const asset = (key) => {
   const value = manifest[key];
-  if (!value) throw new Error(`Required built asset is missing from asset-manifest.json: ${key}`);
-  return `${basePath}${value}`;
+  if (!value) throw new Error("Required built asset is missing from asset-manifest.json: " + key);
+  return basePath + value;
 };
 
 const config = {
@@ -24,8 +24,8 @@ const config = {
 };
 let html = read("index.html");
 for (const [key, value] of Object.entries(config)) {
-  const token = `<%- ${key} %>`;
-  if (!html.includes(token)) throw new Error(`Expected template token not found: ${token}`);
+  const token = "<%- " + key + " %>";
+  if (!html.includes(token)) throw new Error("Expected template token not found: " + token);
   html = html.replaceAll(token, value);
 }
 
@@ -39,18 +39,18 @@ const optionalExpressions = [
   'typeof siteHost !== "undefined" && siteHost ? "\\n        siteHost: " + siteHost + "," : ""',
 ];
 for (const expression of optionalExpressions) {
-  html = html.replaceAll(`<%- ${expression} %>`, "");
+  html = html.replaceAll("<%- " + expression + " %>", "");
 }
 
 const serverHost = process.env.OPENFRONT_SERVER_HOST || "play-servers.horizensearch.com";
 const siteHost = process.env.OPENFRONT_SITE_HOST || "play.horizensearch.com";
 html = html.replace(
-  `jwtAudience: ${config.jwtAudience},`,
-  `jwtAudience: ${config.jwtAudience},\\n        numWorkers: 1,\\n        serverHost: ${JSON.stringify(serverHost)},\\n        siteHost: ${JSON.stringify(siteHost)},`,
+  "jwtAudience: " + config.jwtAudience + ",",
+  "jwtAudience: " + config.jwtAudience + ",\n        numWorkers: 1,\n        serverHost: " + JSON.stringify(serverHost) + ",\n        siteHost: " + JSON.stringify(siteHost) + ",",
 );
 
 const replacements = {
-  "<%- manifestHref %>": `${basePath}/manifest.webmanifest`,
+  "<%- manifestHref %>": basePath + "/manifest.webmanifest",
   "<%- faviconHref %>": asset("images/Favicon.svg"),
   "<%- appleTouchIconHref %>": asset("icons/icon512_rounded.png"),
   "<%- backgroundImageUrl %>": asset("images/background.webp"),
@@ -60,11 +60,11 @@ const replacements = {
   '<%- locals.cdnBaseRaw || "" %>': basePath,
 };
 for (const [from, to] of Object.entries(replacements)) {
-  if (!html.includes(from)) throw new Error(`Expected HTML template token not found: ${from}`);
+  if (!html.includes(from)) throw new Error("Expected HTML template token not found: " + from);
   html = html.replaceAll(from, to);
 }
 if (/<%[=-]?/.test(html)) throw new Error("Unprocessed EJS template syntax remains in static/index.html");
-if (!html.includes(`${basePath}/assets/index-`)) {
+if (!html.includes(basePath + "/assets/index-")) {
   throw new Error("Main JavaScript bundle is not using the configured base path");
 }
 write("index.html", html);
@@ -72,8 +72,8 @@ write("index.html", html);
 const webManifest = {
   name: "OpenFront",
   short_name: "OpenFront",
-  start_url: `${basePath}/`,
-  scope: `${basePath}/`,
+  start_url: basePath + "/",
+  scope: basePath + "/",
   display: "standalone",
   background_color: "#111827",
   theme_color: "#111827",
@@ -82,7 +82,7 @@ const webManifest = {
     { src: asset("icons/icon512_maskable.png"), sizes: "512x512", type: "image/png", purpose: "maskable" },
   ],
 };
-write("manifest.webmanifest", JSON.stringify(webManifest, null, 2) + "\\n");
+write("manifest.webmanifest", JSON.stringify(webManifest, null, 2) + "\n");
 
-console.log(`Prepared OpenFront static client at ${staticDir} for ${basePath}/`);
-console.log(`Game server target: ${serverHost}; JWT audience: ${process.env.OPENFRONT_JWT_AUDIENCE ? "configured" : "not configured yet"}`);
+console.log("Prepared OpenFront static client at " + staticDir + " for " + basePath + "/");
+console.log("Game server target: " + serverHost + "; JWT audience: " + (process.env.OPENFRONT_JWT_AUDIENCE ? "configured" : "not configured yet"));
