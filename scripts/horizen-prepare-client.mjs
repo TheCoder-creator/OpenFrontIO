@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const staticDir = path.resolve(process.argv[2] || "static");
-const prefix = (process.env.HORIZEN_OPENFRONT_BASE_PATH || "/p/game").replace(/^\\/+|\\/+$/g, "");
+const prefix = (process.env.HORIZEN_OPENFRONT_BASE_PATH || "/p/game").replace(/^\/+|\/+$/g, "");
 if (!prefix) throw new Error("HORIZEN_OPENFRONT_BASE_PATH cannot be empty");
 const basePath = "/" + prefix;
 const r2Dir = path.resolve("r2-upload");
@@ -98,7 +98,7 @@ if (oversized.length !== 1) {
 }
 const largeFile = oversized[0];
 const relative = path.relative(staticDir, largeFile).split(path.sep).join("/");
-if (!/^_assets\\/maps\\/world10000\\/map\\.[a-zA-Z0-9_-]+\\.bin$/.test(relative)) {
+if (!/^_assets\/maps\/world10000\/map\.[a-zA-Z0-9_-]+\.bin$/.test(relative)) {
   throw new Error("Unexpected oversized asset path: " + relative);
 }
 const r2Target = path.join(r2Dir, relative);
