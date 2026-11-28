@@ -5,7 +5,7 @@ const staticDir = path.resolve(process.argv[2] || "static");
 const prefix = (process.env.HORIZEN_OPENFRONT_BASE_PATH || "/p/game").replace(/^\/+|\/+$/g, "");
 if (!prefix) throw new Error("HORIZEN_OPENFRONT_BASE_PATH cannot be empty");
 const basePath = "/" + prefix;
-const r2Dir = path.resolve("r2-upload");
+const releaseDir = path.resolve("release-upload");
 const read = (name) => fs.readFileSync(path.join(staticDir, name), "utf8");
 const write = (name, value) => fs.writeFileSync(path.join(staticDir, name), value);
 
@@ -90,8 +90,8 @@ function walk(dir) {
   return files;
 }
 
-fs.rmSync(r2Dir, { recursive: true, force: true });
-fs.mkdirSync(r2Dir, { recursive: true });
+fs.rmSync(releaseDir, { recursive: true, force: true });
+fs.mkdirSync(releaseDir, { recursive: true });
 const oversized = walk(staticDir).filter((file) => fs.statSync(file).size > 25 * 1024 * 1024);
 if (oversized.length !== 1) {
   throw new Error("Expected exactly one asset larger than the Workers 25 MiB per-file limit; found " + oversized.length);
@@ -101,14 +101,14 @@ const relative = path.relative(staticDir, largeFile).split(path.sep).join("/");
 if (!/^_assets\/maps\/world10000\/map\.[a-zA-Z0-9_-]+\.bin$/.test(relative)) {
   throw new Error("Unexpected oversized asset path: " + relative);
 }
-const r2Target = path.join(r2Dir, relative);
-fs.mkdirSync(path.dirname(r2Target), { recursive: true });
-fs.renameSync(largeFile, r2Target);
+const releaseTarget = path.join(releaseDir, relative);
+fs.mkdirSync(path.dirname(releaseTarget), { recursive: true });
+fs.renameSync(largeFile, releaseTarget);
 
 const remaining = walk(staticDir).filter((file) => fs.statSync(file).size > 25 * 1024 * 1024);
 if (remaining.length) throw new Error("Oversized files remain in the Workers static asset directory");
 
 console.log("Prepared environment-only OpenFront client at " + staticDir + " for " + basePath + "/");
-console.log("Moved the 50 MB world10000 map to " + path.relative(process.cwd(), r2Target) + " for external object hosting.");
+console.log("Moved the 50 MB world10000 map to " + path.relative(process.cwd(), releaseTarget) + " for upload as a GitHub Release asset.");
 console.log("API/JWT audience: " + (process.env.OPENFRONT_JWT_AUDIENCE || "not configured yet"));
 console.log("Turnstile site key: " + (process.env.OPENFRONT_TURNSTILE_SITE_KEY ? "configured" : "not configured yet"));
