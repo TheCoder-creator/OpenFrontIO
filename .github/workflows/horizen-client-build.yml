@@ -20,7 +20,7 @@ on:
       - ".github/workflows/horizen-client-build.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: horizen-client-build-${{ github.ref }}
@@ -65,3 +65,12 @@ jobs:
             release-upload/
           if-no-files-found: error
           retention-days: 3
+
+      - name: Publish the large world map as a GitHub Release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: horizen-openfront-map-v1
+          name: Horizen OpenFront Map v1
+          target_commitish: horizen-cloudflare
+          files: release-upload/_assets/maps/world10000/*.bin
+          fail_on_unmatched_files: true
