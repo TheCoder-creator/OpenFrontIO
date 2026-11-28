@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const staticDir = path.resolve(process.argv[2] || "static");
-const prefix = (process.env.HORIZEN_OPENFRONT_BASE_PATH || "/openfront").replace(/^\/+|\/+$/g, "");
+const prefix = (process.env.HORIZEN_OPENFRONT_BASE_PATH || "/p/game").replace(/^\\/+|\\/+$/g, "");
 if (!prefix) throw new Error("HORIZEN_OPENFRONT_BASE_PATH cannot be empty");
 const basePath = "/" + prefix;
 const r2Dir = path.resolve("r2-upload");
@@ -98,7 +98,7 @@ if (oversized.length !== 1) {
 }
 const largeFile = oversized[0];
 const relative = path.relative(staticDir, largeFile).split(path.sep).join("/");
-if (!/^_assets\/maps\/world10000\/map\.[a-zA-Z0-9_-]+\.bin$/.test(relative)) {
+if (!/^_assets\\/maps\\/world10000\\/map\\.[a-zA-Z0-9_-]+\\.bin$/.test(relative)) {
   throw new Error("Unexpected oversized asset path: " + relative);
 }
 const r2Target = path.join(r2Dir, relative);
@@ -109,6 +109,6 @@ const remaining = walk(staticDir).filter((file) => fs.statSync(file).size > 25 *
 if (remaining.length) throw new Error("Oversized files remain in the Workers static asset directory");
 
 console.log("Prepared environment-only OpenFront client at " + staticDir + " for " + basePath + "/");
-console.log("Moved the 50 MB world10000 map to " + path.relative(process.cwd(), r2Target) + " for R2 storage.");
+console.log("Moved the 50 MB world10000 map to " + path.relative(process.cwd(), r2Target) + " for external object hosting.");
 console.log("API/JWT audience: " + (process.env.OPENFRONT_JWT_AUDIENCE || "not configured yet"));
 console.log("Turnstile site key: " + (process.env.OPENFRONT_TURNSTILE_SITE_KEY ? "configured" : "not configured yet"));
