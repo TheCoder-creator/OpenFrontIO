@@ -35,7 +35,7 @@ export default {
     if (!env.ASSETS) return jsonError("OpenFront static assets are not configured.", 503);
 
     const requestedPath = url.pathname === PREFIX || url.pathname === PREFIX + "/"
-      ? "/index.html"
+      ? "/"
       : url.pathname.slice(PREFIX.length);
 
     if (LARGE_MAP_PATH.test(requestedPath)) {
