@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "horizen-openfront-static",
+  "main": "horizen/openfront-static-worker.js",
+  "compatibility_date": "2026-11-28",
+  "account_id": "525d3ad39ee94d4ff70c5d8452b601b8",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "OPENFRONT_LARGE_MAP_URL": "https://github.com/TheCoder-creator/OpenFrontIO/releases/download/horizen-openfront-map-v1/map.86ca612d50a7.bin"
+  },
+  "assets": {
+    "directory": "./static",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  }
+}
