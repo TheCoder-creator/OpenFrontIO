@@ -1,0 +1,57 @@
+name: Horizen client build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - horizen-cloudflare
+    paths:
+      - "src/client/**"
+      - "src/shared/**"
+      - "packages/**"
+      - "resources/**"
+      - "proprietary/**"
+      - "index.html"
+      - "vite.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig*.json"
+      - ".github/workflows/horizen-client-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: horizen-client-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.15.0
+          cache: npm
+
+      - name: Set up the required npm version
+        run: npm install --global --ignore-scripts npm@12.1.0
+
+      - name: Install locked dependencies
+        run: npm run inst
+
+      - name: Build production client
+        run: npm run build-prod
+
+      - name: Upload client build
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizen-openfront-client
+          path: static/
+          if-no-files-found: error
+          retention-days: 3
