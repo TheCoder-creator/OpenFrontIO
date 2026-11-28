@@ -62,6 +62,6 @@ jobs:
           name: horizen-openfront-client
           path: |
             static/
-            r2-upload/
+            release-upload/
           if-no-files-found: error
           retention-days: 3
