@@ -7,16 +7,16 @@ const basePath = "/" + prefix;
 const read = (name) => fs.readFileSync(path.join(staticDir, name), "utf8");
 const write = (name, value) => fs.writeFileSync(path.join(staticDir, name), value);
 
-const manifest = JSON.parse(read("asset-manifest.json"));
+const assetManifest = JSON.parse(read("asset-manifest.json"));
 const asset = (key) => {
-  const value = manifest[key];
+  const value = assetManifest[key];
   if (!value) throw new Error("Required built asset is missing from asset-manifest.json: " + key);
   return basePath + value;
 };
 
 const config = {
   gitCommit: JSON.stringify(process.env.GITHUB_SHA || "local-build"),
-  assetManifest: JSON.stringify(manifest),
+  assetManifest: JSON.stringify(assetManifest),
   cdnBase: JSON.stringify(basePath),
   gameEnv: JSON.stringify("prod"),
   turnstileSiteKey: JSON.stringify(process.env.OPENFRONT_TURNSTILE_SITE_KEY || ""),
@@ -42,21 +42,14 @@ for (const expression of optionalExpressions) {
   html = html.replaceAll("<%- " + expression + " %>", "");
 }
 
-const serverHost = process.env.OPENFRONT_SERVER_HOST || "play-servers.horizensearch.com";
-const siteHost = process.env.OPENFRONT_SITE_HOST || "play.horizensearch.com";
-html = html.replace(
-  "jwtAudience: " + config.jwtAudience + ",",
-  "jwtAudience: " + config.jwtAudience + ",\n        numWorkers: 1,\n        serverHost: " + JSON.stringify(serverHost) + ",\n        siteHost: " + JSON.stringify(siteHost) + ",",
-);
-
 const replacements = {
   "<%- manifestHref %>": basePath + "/manifest.webmanifest",
   "<%- faviconHref %>": asset("images/Favicon.svg"),
-  "<%- appleTouchIconHref %>": asset("icons/icon512_rounded.png"),
+  "<%- appleTouchIconHref %>": asset("icons/icon512_maskable.png"),
   "<%- backgroundImageUrl %>": asset("images/background.webp"),
-  "<%- mobileLogoImageUrl %>": asset("images/OpenFrontLogo.svg"),
-  "<%- desktopLogoImageUrl %>": asset("images/OpenFrontLogo.svg"),
-  "<%- gameplayScreenshotUrl %>": asset("images/background.webp"),
+  "<%- mobileLogoImageUrl %>": asset("images/OF.png"),
+  "<%- desktopLogoImageUrl %>": asset("images/OpenFront.png"),
+  "<%- gameplayScreenshotUrl %>": asset("images/KeyArt.jpg"),
   '<%- locals.cdnBaseRaw || "" %>': basePath,
 };
 for (const [from, to] of Object.entries(replacements)) {
@@ -69,20 +62,26 @@ if (!html.includes(basePath + "/assets/index-")) {
 }
 write("index.html", html);
 
+// The upstream renderer supports an environment-only shell for static hosting.
+// It deliberately omits per-server values; the client discovers servers from
+// the API rather than being pinned to one game process.
 const webManifest = {
-  name: "OpenFront",
+  name: "OpenFront.io",
   short_name: "OpenFront",
   start_url: basePath + "/",
   scope: basePath + "/",
+  id: basePath + "/",
   display: "standalone",
   background_color: "#111827",
   theme_color: "#111827",
   icons: [
-    { src: asset("icons/icon512_rounded.png"), sizes: "512x512", type: "image/png" },
-    { src: asset("icons/icon512_maskable.png"), sizes: "512x512", type: "image/png", purpose: "maskable" },
+    { src: assetManifest["icons/icon512_maskable.png"] ? asset("icons/icon512_maskable.png") : "", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    { src: asset("icons/icon512_rounded.png"), sizes: "512x512", type: "image/png", purpose: "any" },
   ],
 };
+if (webManifest.icons.some((icon) => !icon.src)) throw new Error("Required PWA icon is missing");
 write("manifest.webmanifest", JSON.stringify(webManifest, null, 2) + "\n");
 
-console.log("Prepared OpenFront static client at " + staticDir + " for " + basePath + "/");
-console.log("Game server target: " + serverHost + "; JWT audience: " + (process.env.OPENFRONT_JWT_AUDIENCE ? "configured" : "not configured yet"));
+console.log("Prepared environment-only OpenFront client at " + staticDir + " for " + basePath + "/");
+console.log("API/JWT audience: " + (process.env.OPENFRONT_JWT_AUDIENCE || "not configured yet"));
+console.log("Turnstile site key: " + (process.env.OPENFRONT_TURNSTILE_SITE_KEY ? "configured" : "not configured yet"));
