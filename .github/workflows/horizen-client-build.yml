@@ -59,6 +59,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: horizen-openfront-client
-          path: static/
+          path: |
+            static/
+            r2-upload/
           if-no-files-found: error
           retention-days: 3
