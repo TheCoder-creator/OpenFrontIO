@@ -4,7 +4,7 @@ This directory tracks the Horizen-specific deployment plan without changing Open
 
 ## Intended public routes
 
-- Game client: `https://play.horizensearch.com/openfront`
+- Game client: `https://play.horizensearch.com/p/game`
 - Game backend: `https://play-servers.horizensearch.com/openfront`
 - Installer: `https://admin-install.horizensearch.com`
 
@@ -14,7 +14,7 @@ OpenFront is not a static-only application. The repository's production Docker i
 
 Cloudflare Workers can host the static client, routing, and internal service bindings. Durable Objects may be useful for a future backend port, but they are not a drop-in replacement for OpenFront's current server. That would require implementing and testing the existing server protocol and worker lifecycle.
 
-The client build now has a preparation step that renders the EJS app shell into static HTML, injects the build asset manifest, and rewrites client asset URLs for the `/openfront` path. It intentionally uses the environment-only shell: the client will need an API that can provide the server list and authentication/JWT services. The build does not pretend those services already exist.
+The client build now has a preparation step that renders the EJS app shell into static HTML, injects the build asset manifest, and rewrites client asset URLs for the `/p/game` path. It intentionally uses the environment-only shell: the client will need an API that can provide the server list and authentication/JWT services. The build does not pretend those services already exist.
 
 ## Static asset hosting
 
@@ -24,7 +24,7 @@ The companion `horizen/openfront-static-worker.js` serves the static directory t
 
 R2 is not enabled on the connected Cloudflare account yet. Do not deploy the asset Worker until a Standard R2 bucket is enabled and bound. The one 50 MB map is comfortably below the published 10 GB-month Standard free storage allowance, but request quotas still apply; $0 is only assured while usage remains inside the free allowance.
 
-The existing `horizenplay` Worker owns `play.horizensearch.com`. Once the static Worker is deployed, the existing Worker will need a small `OPENFRONT_STATIC` service-binding handoff for requests under `/openfront`. That route is deliberately not wired yet, so the current Horizen Play Worker remains unchanged.
+The existing `horizenplay` Worker owns `play.horizensearch.com`. Once the static Worker is deployed, the existing Worker will need a small `OPENFRONT_STATIC` service-binding handoff for requests under `/p/game`. That route is deliberately not wired yet, so the current Horizen Play Worker remains unchanged.
 
 ## Free-tier constraint
 
