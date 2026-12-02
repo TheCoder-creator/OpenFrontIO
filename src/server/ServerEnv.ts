@@ -111,6 +111,8 @@ export class ServerEnv {
   }
   static jwtIssuer(): string {
     const audience = ServerEnv.jwtAudience();
+    const apiDomain = process.env.API_DOMAIN;
+    if (apiDomain) return `https://${apiDomain}`;
     return audience === "localhost"
       ? "http://localhost:8787"
       : `https://api.${audience}`;
