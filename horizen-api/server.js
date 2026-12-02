@@ -1,6 +1,7 @@
 import express from "express";
 import crypto from "node:crypto";
 import { SignJWT, importJWK } from "jose";
+import { installGameDataRoutes } from "./game-data.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -16,6 +17,8 @@ const PUBLIC_JWK = process.env.JWT_PUBLIC_JWK ? JSON.parse(process.env.JWT_PUBLI
 const JWT_ISSUER = process.env.JWT_ISSUER || "https://api2.horizensearch.com";
 const JWT_AUDIENCE = process.env.JWT_AUDIENCE || "horizensearch.com";
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "https://play.horizensearch.com";
+const SUPABASE_URL = process.env.SUPABASE_URL || "";
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const REFRESH_COOKIE = "hz_openfront_refresh";
 const REFRESH_MAX_AGE = 60 * 60 * 24 * 30;
 const servers = new Map();
@@ -31,7 +34,7 @@ app.use((req, res, next) => {
     res.set("Access-Control-Allow-Credentials", "true");
     res.set("Vary", "Origin");
   }
-  res.set("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+  res.set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
   res.set("Access-Control-Allow-Headers", "Content-Type,Authorization,X-Api-Key");
   res.set("Access-Control-Max-Age", "600");
   if (req.method === "OPTIONS") return res.status(204).end();
