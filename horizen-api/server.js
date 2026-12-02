@@ -1,5 +1,6 @@
 import express from "express";
 import crypto from "node:crypto";
+import { SignJWT, importJWK } from "jose";
 
 const app = express();
 app.disable("x-powered-by");
@@ -8,13 +9,34 @@ app.use(express.json({ limit: "32kb" }));
 
 const PORT = Number(process.env.PORT || 10000);
 const API_KEY = process.env.API_KEY || "";
+const REFRESH_SECRET = process.env.REFRESH_SECRET || "";
 const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET || "";
+const PRIVATE_JWK = process.env.JWT_PRIVATE_JWK ? JSON.parse(process.env.JWT_PRIVATE_JWK) : null;
 const PUBLIC_JWK = process.env.JWT_PUBLIC_JWK ? JSON.parse(process.env.JWT_PUBLIC_JWK) : null;
+const JWT_ISSUER = process.env.JWT_ISSUER || "https://api2.horizensearch.com";
+const JWT_AUDIENCE = process.env.JWT_AUDIENCE || "horizensearch.com";
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "https://play.horizensearch.com";
+const REFRESH_COOKIE = "hz_openfront_refresh";
+const REFRESH_MAX_AGE = 60 * 60 * 24 * 30;
 const servers = new Map();
 const latestBySite = new Map();
 const letters = /^[a-z]$/;
 const hostname = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/;
 const commit = /^[a-f0-9]{7,40}$/i;
+
+app.use((req, res, next) => {
+  const origin = req.get("origin");
+  if (origin === ALLOWED_ORIGIN) {
+    res.set("Access-Control-Allow-Origin", origin);
+    res.set("Access-Control-Allow-Credentials", "true");
+    res.set("Vary", "Origin");
+  }
+  res.set("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+  res.set("Access-Control-Allow-Headers", "Content-Type,Authorization,X-Api-Key");
+  res.set("Access-Control-Max-Age", "600");
+  if (req.method === "OPTIONS") return res.status(204).end();
+  next();
+});
 
 function authorized(req) {
   const supplied = req.get("x-api-key") || "";
@@ -35,6 +57,52 @@ function cleanIdentity(username, clanTag) {
   }
   return { username: name, clanTag: tag };
 }
+function cookieValue(req, name) {
+  const raw = req.headers.cookie || "";
+  for (const part of raw.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return rest.join("=");
+  }
+  return "";
+}
+function signRefreshId(id) {
+  return crypto.createHmac("sha256", REFRESH_SECRET).update(id).digest("base64url");
+}
+function validRefreshCookie(value) {
+  if (!REFRESH_SECRET || typeof value !== "string") return null;
+  const dot = value.lastIndexOf(".");
+  if (dot < 1) return null;
+  const id = value.slice(0, dot);
+  const signature = value.slice(dot + 1);
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !signature) return null;
+  const expected = Buffer.from(signRefreshId(id));
+  const actual = Buffer.from(signature);
+  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
+  return id;
+}
+function setRefreshCookie(res, id) {
+  const value = id + "." + signRefreshId(id);
+  res.set("Set-Cookie", `${REFRESH_COOKIE}=${value}; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=${REFRESH_MAX_AGE}`);
+}
+function clearRefreshCookie(res) {
+  res.set("Set-Cookie", `${REFRESH_COOKIE}=; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=0`);
+}
+function uuidToSubject(id) {
+  return Buffer.from(id.replace(/-/g, ""), "hex").toString("base64url");
+}
+async function issueGuestJwt(id) {
+  if (!PRIVATE_JWK) throw new Error("JWT_PRIVATE_JWK not configured");
+  const key = await importJWK(PRIVATE_JWK, "EdDSA");
+  return new SignJWT({ role: "guest", provider: "guest" })
+    .setProtectedHeader({ alg: "EdDSA", kid: PRIVATE_JWK.kid || "horizen-openfront-1" })
+    .setSubject(uuidToSubject(id))
+    .setJti(crypto.randomUUID())
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime("1h")
+    .sign(key);
+}
 async function verifyTurnstile(token, ip) {
   if (!TURNSTILE_SECRET || typeof token !== "string" || token.length < 10 || token.length > 4096) return false;
   const body = new URLSearchParams({ secret: TURNSTILE_SECRET, response: token });
@@ -54,14 +122,40 @@ app.get("/health", (_req, res) => res.json({
   ok: true,
   service: "horizen-openfront-api",
   turnstileConfigured: Boolean(TURNSTILE_SECRET),
-  signingKeyConfigured: Boolean(PUBLIC_JWK),
+  signingKeyConfigured: Boolean(PRIVATE_JWK && PUBLIC_JWK),
   registeredServers: servers.size
 }));
 
-app.get("/.well-known/jwks.json", (_req, res) => {
+app.get("/.well-known/jwks.json", requireApiKey, (_req, res) => {
   if (!PUBLIC_JWK) return res.status(503).json({ error: "signing_key_not_configured" });
   res.set("Cache-Control", "public, max-age=300");
-  res.json({ keys: [PUBLIC_JWK] });
+  res.json({ keys: [{ ...PUBLIC_JWK, alg: "EdDSA", crv: "Ed25519", kty: "OKP" }] });
+});
+
+app.post("/auth/refresh", async (req, res) => {
+  try {
+    if (!REFRESH_SECRET || !PRIVATE_JWK) return res.status(503).json({ error: "guest_auth_not_configured" });
+    const existing = cookieValue(req, REFRESH_COOKIE);
+    let id = validRefreshCookie(existing);
+    if (existing && !id) {
+      clearRefreshCookie(res);
+      return res.status(401).json({ error: "invalid_refresh_cookie" });
+    }
+    if (!id) {
+      id = crypto.randomUUID();
+      setRefreshCookie(res, id);
+    }
+    const jwt = await issueGuestJwt(id);
+    return res.json({ jwt, expiresIn: 3600 });
+  } catch (error) {
+    console.error("refresh_error", error?.message || "unknown");
+    return res.status(500).json({ error: "refresh_failed" });
+  }
+});
+
+app.post("/auth/logout", (_req, res) => {
+  clearRefreshCookie(res);
+  res.status(204).end();
 });
 
 app.post("/join_verify", requireApiKey, async (req, res) => {
@@ -98,6 +192,7 @@ app.post("/cluster/checkin", requireApiKey, (req, res) => {
   if (previous && previous.host !== b.host) {
     return res.status(409).json({ reason: "instance letter already belongs to another host", host: previous.host });
   }
+  if (!latestBySite.has(b.site)) latestBySite.set(b.site, b.version);
   const state = latestBySite.get(b.site) === b.version ? "open" : "draining";
   servers.set(b.letter, { site: b.site, host: b.host, version: b.version, numWorkers: b.numWorkers, liveGames: b.liveGames, state, seenAt: Date.now() });
   res.json({ state });
