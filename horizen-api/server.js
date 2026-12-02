@@ -229,7 +229,7 @@ app.post("/cluster/latest", requireApiKey, (req, res) => {
   res.status(204).end();
 });
 
-app.get("/users/@me", requireApiKey, (_req, res) => {
+app.get("/users/@me", (_req, res) => {
   res.status(501).json({ error: "Horizen account linking is not implemented yet" });
 });
 
