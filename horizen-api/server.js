@@ -232,6 +232,15 @@ app.post("/cluster/latest", requireApiKey, (req, res) => {
   res.status(204).end();
 });
 
+installGameDataRoutes(app, {
+  supabaseUrl: SUPABASE_URL,
+  serviceKey: SUPABASE_SERVICE_ROLE_KEY,
+  publicJwk: PUBLIC_JWK,
+  jwtIssuer: JWT_ISSUER,
+  jwtAudience: JWT_AUDIENCE,
+  apiKey: API_KEY,
+});
+
 app.get("/users/@me", (_req, res) => {
   res.status(501).json({ error: "Horizen account linking is not implemented yet" });
 });
