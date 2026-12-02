@@ -53,8 +53,9 @@ jobs:
 
       - name: Prepare static client for the /p/game route
         env:
-          OPENFRONT_JWT_AUDIENCE: ${{ vars.OPENFRONT_JWT_AUDIENCE }}
-          OPENFRONT_TURNSTILE_SITE_KEY: ${{ vars.OPENFRONT_TURNSTILE_SITE_KEY }}
+          OPENFRONT_JWT_AUDIENCE: horizensearch.com
+          OPENFRONT_TURNSTILE_SITE_KEY: 0x4AAAAAAGcIz4ar2t1VHshC
+          API_DOMAIN: api2.horizensearch.com
           HORIZEN_OPENFRONT_BASE_PATH: /p/game
         run: node scripts/horizen-prepare-client.mjs static
 
