@@ -49,6 +49,8 @@ jobs:
         run: npm run inst
 
       - name: Build production client
+        env:
+          API_DOMAIN: api2.horizensearch.com
         run: npm run build-prod
 
       - name: Prepare static client for the /p/game route
