@@ -10,6 +10,14 @@ export function getApiBase() {
   if (domainname === "localhost") {
     return localStorage.getItem("apiHost") ?? "http://localhost:8787";
   }
+
+  // Horizen's OpenFront API is hosted separately from the game client.
+  // Keep this as the production default so a missing build-time API_DOMAIN
+  // cannot silently send requests to the unconfigured api.horizensearch.com.
+  if (domainname === "horizensearch.com") {
+    return "https://api2.horizensearch.com";
+  }
+
   return `https://api.${domainname}`;
 }
 
