@@ -19,7 +19,7 @@ function uuidFromSubject(subject) {
 
 function cleanName(value) {
   if (typeof value !== "string") return null;
-  const name = value.normalize("NFKC").replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0,24);
+  const name = value.normalize("NFKC").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0,24);
   return name.length ? name : null;
 }
 
@@ -43,7 +43,7 @@ export function installGameDataRoutes(app, config) {
 
   async function db(path, options = {}) {
     if (!ready) throw new Error("database_not_configured");
-    const response = await fetch(`${supabaseUrl.replace(/\\/$/, "")}/rest/v1/${path}`, {
+    const response = await fetch(supabaseUrl.replace(/\/$/, "") + "/rest/v1/" + path, {
       ...options,
       headers: {
         apikey: serviceKey,
